@@ -12,6 +12,7 @@
 
 namespace Brevo\EventListeners;
 
+use Brevo\Brevo;
 use Brevo\Services\BrevoApiService;
 use Brevo\Services\BrevoOrderService;
 use Brevo\Services\BrevoProductService;
@@ -22,6 +23,7 @@ use Thelia\Core\Event\Cart\CartEvent;
 use Thelia\Core\Event\Order\OrderEvent;
 use Thelia\Core\Event\TheliaEvents;
 use Thelia\Log\Tlog;
+use Thelia\Model\ConfigQuery;
 use Thelia\Model\CountryQuery;
 use Thelia\Model\Currency;
 use Thelia\Model\Customer;
@@ -113,45 +115,45 @@ class CartListener implements EventSubscriberInterface
 
     protected function trackCart(CartEvent $event, $eventName): void
     {
+        // Nothing to track (and nothing to compute) until the shop has configured Brevo.
+        if (!ConfigQuery::read(Brevo::CONFIG_API_SECRET) || !ConfigQuery::read(Brevo::CONFIG_AUTOMATION_KEY)) {
+            return;
+        }
+
         /** @var Customer $customer */
         if (null === $customer = $this->requestStack->getCurrentRequest()?->getSession()?->getCustomerUser()) {
             // No tracking if customer is not logged in, as Brevo requires an email in e-commerce tracking events.
             return;
         }
 
-        $cart = $event->getCart();
-
-        $properties = [];
-
-        if ($customer !== null) {
-            $properties = $this->getCustomerAttribute($customer->getId());
-        }
-
-        /** @var Currency $currency */
-        $currency = $cart->getCurrency();
-
-        $country = CountryQuery::create()->filterByByDefault(1)->findOne();
-
-        /** @var Lang $lang */
-        $lang = $this->requestStack->getCurrentRequest()?->getSession()->get('thelia.current.lang');
-
-        $data = [
-            'email' => $customer->getEmail(),
-            'properties' => $properties,
-            'eventdata' => [
-                'id' => sprintf('cart:%s', $cart->getId()),
-                'data' => [
-                    'total' => $cart->getTaxedAmount($country),
-                    'currency' => $currency->getCode(),
-                    'items' => $this->brevoProductService->getCartItems($cart, $lang->getLocale(), $country),
-                ],
-            ],
-        ];
-
         try {
+            $cart = $event->getCart();
+
+            /** @var Currency $currency */
+            $currency = $cart->getCurrency();
+
+            $country = CountryQuery::create()->filterByByDefault(1)->findOne();
+
+            /** @var Lang $lang */
+            $lang = $this->requestStack->getCurrentRequest()?->getSession()->get('thelia.current.lang');
+
+            $data = [
+                'email' => $customer->getEmail(),
+                'properties' => $this->getCustomerAttribute($customer->getId()),
+                'eventdata' => [
+                    'id' => sprintf('cart:%s', $cart->getId()),
+                    'data' => [
+                        'total' => $cart->getTaxedAmount($country),
+                        'currency' => $currency->getCode(),
+                        'items' => $this->brevoProductService->getCartItems($cart, $lang->getLocale()),
+                    ],
+                ],
+            ];
+
             $this->brevoApiService->sendTrackEvent($eventName, $data);
-        } catch (\Exception $exception) {
-            Tlog::getInstance()->error('Brevo track cart error:'.$exception->getMessage());
+        } catch (\Throwable $exception) {
+            // Cart tracking must never break the customer's page.
+            Tlog::getInstance()->warning('Brevo track cart error:'.$exception->getMessage());
         }
     }
 }
