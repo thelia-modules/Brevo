@@ -181,7 +181,7 @@ class BrevoProductService
     {
         $data = [];
 
-        $country = $cart->getCustomer()?->getDefaultAddress()->getCountry() ?? Country::getDefaultCountry();
+        $country = $cart->getCustomer()?->getDefaultAddress()?->getCountry() ?? Country::getDefaultCountry();
 
         foreach ($cart->getCartItems() as $cartItem) {
             $product = $cartItem->getProduct()->setLocale($locale);
