@@ -1,0 +1,39 @@
+{% set form = getForm('brevo.configuration') %}
+
+{% form_theme form with bo_form_themes only %}
+
+<div class="card mb-4" data-testid="brevo-configuration">
+    <div class="card-body">
+        <h2 class="h5 mb-3">{{ 'Configure brevo'|trans({}, 'brevo.bo.default-twig') }}</h2>
+
+        {{ form_errors(form) }}
+
+        {{ form_start(form, {action: path('brevo.save'), method: 'post', attr: {'data-testid': 'brevo-config-form'}}) }}
+            {% for name in ['api_key', 'automation_key', 'newsletter_list'] %}
+                {{ form_row(form[name], {help: form[name].vars.label_attr.help}) }}
+            {% endfor %}
+
+            {{ form_row(form.exception_on_errors) }}
+            <div class="form-text mb-3">{{ form.exception_on_errors.vars.label_attr.help }}</div>
+
+            <div class="alert alert-info">
+                <p>{{ 'Use the following URL to add a webhook to Brevo:'|trans({}, 'brevo.bo.default-twig') }} <b>{{ url('brevo.webhook') }}</b></p>
+                <p class="mb-0">{{ 'Currently, only <code>unsubscribe</code> and <code>contact_deleted</code> events are supported.'|trans({}, 'brevo.bo.default-twig')|raw }}</p>
+            </div>
+
+            {% for name in ['attributes_mapping', 'metadata_mapping'] %}
+                {{ form_row(form[name], {help: form[name].vars.label_attr.help, attr: {class: 'font-monospace', rows: 10}}) }}
+            {% endfor %}
+
+            <div class="d-flex justify-content-end gap-2 mt-3">
+                <a href="/admin/modules" class="btn btn-outline-secondary">{{ 'Cancel'|trans }}</a>
+                <button type="submit" name="save_mode" value="stay" class="btn btn-primary" data-testid="brevo-config-save">
+                    <i class="bi bi-check2" aria-hidden="true"></i> {{ 'Save'|trans }}
+                </button>
+                <button type="submit" name="save_mode" value="close" class="btn btn-outline-primary">
+                    {{ 'Save and close'|trans }}
+                </button>
+            </div>
+        {{ form_end(form) }}
+    </div>
+</div>
