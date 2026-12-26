@@ -25,10 +25,13 @@ use Brevo\Form\BrevoConfigurationForm;
 use Brevo\Services\BrevoApiService;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Thelia\Controller\Admin\BaseAdminController;
+use Thelia\Core\Security\AccessManager;
+use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Core\Template\ParserContext;
+use Thelia\Core\Translation\Translator;
+use Thelia\Form\Exception\FormValidationException;
 use Thelia\Model\ConfigQuery;
 use Thelia\Tools\URL;
 
@@ -41,10 +44,14 @@ class BrevoConfigController extends BaseAdminController
 {
     public function saveAction(Request $request, ParserContext $parserContext, BrevoApiService $brevoApiService)
     {
+        if (null !== $response = $this->checkAuth(AdminResources::MODULE, 'Brevo', AccessManager::UPDATE)) {
+            return $response;
+        }
+
         $baseForm = $this->createForm(BrevoConfigurationForm::getName());
 
         try {
-            $form = $this->validateForm($baseForm);
+            $form = $this->validateForm($baseForm, 'POST');
             $data = $form->getData();
 
             ConfigQuery::write(Brevo::CONFIG_API_SECRET, $data['api_key']);
@@ -56,18 +63,27 @@ class BrevoConfigController extends BaseAdminController
 
             $brevoApiService->enableEcommerce();
 
-            $parserContext->set('success', true);
+            $this->getSession()->getFlashBag()->add(
+                'success',
+                Translator::getInstance()->trans('Configuration correctly saved', [], 'brevo.bo.default-twig')
+            );
 
             if ('close' === $request->request->get('save_mode')) {
-                return new RedirectResponse(URL::getInstance()->absoluteUrl('/admin/modules'));
+                return $this->generateRedirect(URL::getInstance()->absoluteUrl('/admin/modules'));
             }
         } catch (\Exception $e) {
+            $message = $e instanceof FormValidationException
+                ? $this->createStandardFormValidationErrorMessage($e)
+                : $e->getMessage();
+
+            $baseForm->setErrorMessage($message);
+
             $parserContext
-                ->setGeneralError($e->getMessage())
+                ->setGeneralError($message)
                 ->addForm($baseForm)
             ;
         }
 
-        return $this->render('module-configure', ['module_code' => 'Brevo']);
+        return $this->generateRedirect(URL::getInstance()->absoluteUrl('/admin/module/Brevo'));
     }
 }

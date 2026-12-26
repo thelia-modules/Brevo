@@ -25,6 +25,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Thelia\Core\Event\Hook\HookRenderEvent;
 use Thelia\Core\Hook\BaseHook;
 use Thelia\Core\HttpFoundation\Request;
+use Thelia\Core\Template\Parser\ParserResolver;
 use Thelia\Model\ConfigQuery;
 use Thelia\Model\Customer;
 
@@ -42,8 +43,18 @@ class HookManager extends BaseHook
 
     public function onModuleConfiguration(HookRenderEvent $event): void
     {
+        if ('html' !== ParserResolver::getCurrentParser()?->getFileExtension()) {
+            $event->add(
+                $this->render('Brevo/module-configuration.html.twig')
+            );
+
+            return;
+        }
+
         $event->add(
-            $this->render('brevo-configuration.html')
+            $this->render('brevo-configuration.html', [
+                'success' => [] !== $this->request?->getSession()?->getFlashBag()->get('success', []),
+            ])
         );
     }
 

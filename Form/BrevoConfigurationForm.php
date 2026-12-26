@@ -61,7 +61,7 @@ class BrevoConfigurationForm extends BaseForm
         $defaultCustomerMapping = <<< END
 {
   "customer_query": {
-    "_comment" : "You can map here Brevo contact attributes to Thelia customer data."
+    "_comment" : "You can map here Brevo contact attributes to Thelia customer data.",
     "EMAIL" : {
       "select" : "customer.email"
     }
@@ -78,6 +78,8 @@ END;
   }
 }
 END;
+        $values = (array) $this->formBuilder->getData();
+
         $this->formBuilder
             ->add('api_key', TextType::class, [
                 'label' => $translator->trans('Brevo API key', [], Brevo::MESSAGE_DOMAIN),
@@ -93,7 +95,7 @@ END;
                 'constraints' => [
                     new NotBlank(),
                 ],
-                'data' => ConfigQuery::read(Brevo::CONFIG_API_SECRET),
+                'data' => \array_key_exists('api_key', $values) ? $values['api_key'] : ConfigQuery::read(Brevo::CONFIG_API_SECRET),
             ])
             ->add('automation_key', TextType::class, [
                 'label' => $translator->trans('Automation key', [], Brevo::MESSAGE_DOMAIN),
@@ -109,7 +111,7 @@ END;
                 'constraints' => [
                     new NotBlank(),
                 ],
-                'data' => ConfigQuery::read(Brevo::CONFIG_AUTOMATION_KEY),
+                'data' => \array_key_exists('automation_key', $values) ? $values['automation_key'] : ConfigQuery::read(Brevo::CONFIG_AUTOMATION_KEY),
             ])
             ->add('newsletter_list', TextType::class, [
                 'label' => $translator->trans('Contact list ID', [], Brevo::MESSAGE_DOMAIN),
@@ -124,7 +126,7 @@ END;
                 'constraints' => [
                     new NotBlank(),
                 ],
-                'data' => ConfigQuery::read(Brevo::CONFIG_NEWSLETTER_ID),
+                'data' => \array_key_exists('newsletter_list', $values) ? $values['newsletter_list'] : ConfigQuery::read(Brevo::CONFIG_NEWSLETTER_ID),
             ])
             ->add('attributes_mapping', TextareaType::class, [
                 'label' => $translator->trans('Customer attributes mapping', [], Brevo::MESSAGE_DOMAIN),
@@ -144,7 +146,7 @@ END;
                     new NotBlank(),
                     new Callback([$this, 'checkCustomerJsonValidity']),
                 ],
-                'data' => ConfigQuery::read(Brevo::BREVO_ATTRIBUTES_MAPPING, $defaultCustomerMapping),
+                'data' => \array_key_exists('attributes_mapping', $values) ? $values['attributes_mapping'] : ConfigQuery::read(Brevo::BREVO_ATTRIBUTES_MAPPING, $defaultCustomerMapping),
             ])
             ->add('metadata_mapping', TextareaType::class, [
                 'label' => $translator->trans('Products attributes mapping', [], Brevo::MESSAGE_DOMAIN),
@@ -164,11 +166,11 @@ END;
                     new NotBlank(),
                     new Callback([$this, 'checkProductJsonValidity']),
                 ],
-                'data' => ConfigQuery::read(Brevo::BREVO_METADATA_MAPPING, $defaultMetadataMapping),
+                'data' => \array_key_exists('metadata_mapping', $values) ? $values['metadata_mapping'] : ConfigQuery::read(Brevo::BREVO_METADATA_MAPPING, $defaultMetadataMapping),
             ])
             ->add('exception_on_errors', CheckboxType::class, [
                 'label' => $translator->trans('Throw exception on Brevo error', [], Brevo::MESSAGE_DOMAIN),
-                'data' => (bool) ConfigQuery::read(Brevo::CONFIG_THROW_EXCEPTION_ON_ERROR, false),
+                'data' => (bool) (\array_key_exists('exception_on_errors', $values) ? $values['exception_on_errors'] : ConfigQuery::read(Brevo::CONFIG_THROW_EXCEPTION_ON_ERROR, false)),
                 'required' => false,
                 'label_attr' => [
                     'help' => $translator->trans(
